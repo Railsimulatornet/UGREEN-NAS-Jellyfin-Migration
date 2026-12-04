@@ -818,15 +818,21 @@ validate_port() {
 # -----------------------------
 # Access and metadata checks
 # -----------------------------
-build_group_add_args() {
-  local args=() g
-  IFS=',' read -ra _groups <<< "${JELLYFIN_GROUPS:-}"
-  for g in "${_groups[@]}"; do
-    [ -n "$g" ] || continue
-    [ "$g" = "$JELLYFIN_GID" ] && continue
-    args+=(--group-add "$g")
+supplementary_groups() {
+  local groups=() group
+  IFS=',' read -ra groups <<< "${JELLYFIN_GROUPS:-}"
+  for group in "${groups[@]}"; do
+    [ -n "$group" ] || continue
+    [ "$group" = "$JELLYFIN_GID" ] && continue
+    printf '%s\n' "$group"
   done
-  printf '%s\n' "${args[@]}"
+}
+
+build_group_add_args() {
+  local group
+  while IFS= read -r group; do
+    printf '%s\n' --group-add "$group"
+  done < <(supplementary_groups)
 }
 
 test_container_access_one() {
@@ -1094,13 +1100,12 @@ EOF_COMPOSE
     done < "$DEVICES_FILE"
   fi
 
-  if [ -n "${JELLYFIN_GROUPS:-}" ]; then
+  local extra_groups=() group
+  mapfile -t extra_groups < <(supplementary_groups)
+  if [ "${#extra_groups[@]}" -gt 0 ]; then
     echo "    group_add:" >> "$compose"
-    IFS=',' read -ra _groups <<< "$JELLYFIN_GROUPS"
-    for g in "${_groups[@]}"; do
-      [ -n "$g" ] || continue
-      [ "$g" = "$JELLYFIN_GID" ] && continue
-      echo "      - \"$g\"" >> "$compose"
+    for group in "${extra_groups[@]}"; do
+      echo "      - \"$group\"" >> "$compose"
     done
   fi
 
