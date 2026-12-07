@@ -1,6 +1,8 @@
 name: Quality checks
 
 on:
+  schedule:
+    - cron: '19 4 * * 5'
   push:
     branches: [main]
   pull_request:
